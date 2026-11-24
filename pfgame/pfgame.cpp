@@ -93,6 +93,7 @@ int playerStartRow = 0, playerStartCol = 0; // where the P was in the file
 int playerDir = NONE;           // direction the player is moving in right now
 int requestedDir = NONE;        // last direction key the player pressed (set by pre-written input code)
 int playerFrameCounter = 0;     // for you: count frames until the next player step
+int oldPlayerRow = 0, oldPlayerCol = 0;
 
 // Ghosts Data: ghost number i is described by index i in every array
 int ghostRow[NUM_GHOSTS], ghostCol[NUM_GHOSTS];             // current cells
@@ -100,6 +101,8 @@ int ghostDir[NUM_GHOSTS];                                   // current direction
 int ghostStartRow[NUM_GHOSTS], ghostStartCol[NUM_GHOSTS];   // the G cells from the file
 bool ghostBlue[NUM_GHOSTS];     // true = this ghost is blue (drawing code reads this to colour it)
 int ghostFrameCounter = 0;      // for you: count frames until the next ghost step
+int oldGhostRow[NUM_GHOSTS], oldGhostCol[NUM_GHOSTS];
+int ghostTimer[NUM_GHOSTS];
 int blueFramesLeft = 0;         // for you: frames of blue time remaining (0 = not blue)
 
 // Bonus: distance map
@@ -605,7 +608,7 @@ bool loadMaze()
         for (int c = 0; c < COLS; c++)
         {
             char thisChar = thisRow[c];
-            if ((thisChar == ".") or (thisChar == 'o'))
+            if ((thisChar == '.') or (thisChar == 'o'))
             {
                 pelletsLeft++;
                 maze[r][c] = thisChar;
@@ -614,7 +617,7 @@ bool loadMaze()
             {
                 playerStartRow = r;
                 playerStartCol = c;
-                maze[r][c] = "-";
+                maze[r][c] = ' - ';
             }
             else if (thisChar == 'G')
             {
@@ -692,18 +695,18 @@ void movePlayer()  // (code remaining)
 void eatPellet()
 {
     char thisCell = maze[playerRow][playerCol];
-    if (thisCell == ".")
+    if (thisCell == '.')
     {
         score += PELLET_POINTS;
-        maze[playerRow][playerCol] = "-";
-        pelletsLeft - ;
+        maze[playerRow][playerCol] = ' - ';
+        pelletsLeft -- ;
 
     }
-    else if (thisCell == "o")
+    else if (thisCell == 'o')
     {
         score += POWER_POINTS;
-        maze[playerRow][playerCol] = "-";
-        pelletsLeft - ;
+        maze[playerRow][playerCol] = '-' ;
+        pelletsLeft -- ;
         activateBlueMode();
     }
 }
@@ -791,7 +794,7 @@ void checkCollisions()
                 score += GHOST_POINTS;
                 ghostRow[f1] = ghostStartRow[f1];
                 ghostCol[f1] = ghostStartCol[f1];
-                OldGhostRow[f1] = ghostStartRow[f1];
+                oldGhostRow[f1] = ghostStartRow[f1];
                 oldGhostCol[f1] = ghostStartCol[f1];
                 ghostBlue[f1] = false;
                 ghostTimer[f1] = 0;
@@ -810,7 +813,7 @@ void checkCollisions()
 void loseLife()
 {
     lives--;
-    resetPosition();
+    resetPositions();
 }
 
 // Used by startNewGame() and loseLife():
@@ -874,14 +877,31 @@ void checkWinLose()
 // Called by pre-written code when the player presses Esc while playing.
 bool saveGame()
 {
-    // >>> YOUR OWN CODE HERE <<<
-    //
-    //  1. Open "savegame.txt" with an ofstream. If it fails, return false.
-    //  2. Write the 3 number lines, then the 21 maze rows (one row per line).
-    //     P and G are already '-' in maze[][], so just write maze[][] as it is.
-    //  3. Close the file and return true.
-
-    return false;   // <- placeholder: remove when you write the real code
+    //  1. Opened "savegame.txt" with an ofstream. If it fails, it will return false.
+    ofstream out("savegame.txt");
+    if (!out.is_open())
+    {
+        return false;
+    }
+    //  2. Writing the 3 number lines, then the 21 maze rows (one row per line).
+    out << score << " " << lives << endl;
+    out << playerRow << " " << playerCol << endl;
+    for (int i = 0; i < NUM_GHOSTS; i++)
+    {
+        out << ghostRow << " " << ghostCol << " ";
+    }
+    out << endl;
+    for (int r = 0; r < ROWS; r++)
+    {
+        for (int c = 0; c < COLS; c++)
+        {
+            out << maze[r][c];
+        }
+        out << endl;
+    }
+    //  3. Closing the file and returning true.
+    out.close();
+    return true;
 }
 
 // Called by pre-written code when the player chooses "Continue" in the menu.
@@ -911,9 +931,7 @@ bool loadGame()
 // Called by YOU from checkWinLose() when the game ends.
 void clearSaveFile()
 {
-    // >>> YOUR OWN CODE HERE <<<
-    //
-    //  Open "savegame.txt" with an ofstream and close it straight away:
-    //  that makes the file empty, so a finished game can't be continued.
+    ofstream out("savegame.txt");
+    out.close();
 }
 
