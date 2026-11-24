@@ -908,24 +908,79 @@ bool saveGame()
 // Returns true if a game was loaded, false if there is no saved game.
 bool loadGame()
 {
-    // >>> YOUR OWN CODE HERE <<<
-    //
     //  1. Open "savegame.txt" with an ifstream. If it cannot be opened, or it is
     //     empty (reading the score fails because the file has nothing in it),
     //     return false -> the menu then shows "No saved game".
+    ifstream in("savegame.txt");
+    if (!in.is_open())
+    {
+        return false;
+    } 
+    int savedScore, savedLives;
+    string savedMaze[ROWS];
+    if (!(in >> savedScore >> savedLives))
+    {
+        return false;
+    }
+    for (int r = 0; r < ROWS; r++)
+    {
+        in >> savedMaze[r];
+        if (savedMaze[r].length() < COLS)
+        {
+            return false;
+        }
+    }
     //  2. Call loadMaze() FIRST so playerStartRow/Col and ghostStartRow/Col are
     //     filled (needed later when the player loses a life). If it fails, return false.
+    if (!(loadMaze()))
+    {
+        return false;
+    }
     //  3. Now read from the save file: score and lives, the player's row/col,
     //     the 4 ghost row/cols, and the 21 maze rows (this OVERWRITES maze[][]
     //     with the saved one, so eaten pellets stay eaten).
-    //  4. Recount pelletsLeft from the loaded maze ('.' and 'o'). If you forget
-    //     this, the game never knows when you win.
-    //  5. Everything starts standing still and normal: playerDir = NONE,
-    //     requestedDir = NONE, ghostDir[i] = NONE, ghostBlue[i] = false,
-    //     blueFramesLeft = 0, frame counters = 0, playerWon = false.
+    in >> savedScore >> savedLives;
+    int savedPlayerRow, savedPlayerCol;
+    in >> savedPlayerRow >> savedPlayerCol;
+    int savedGhostRow[NUM_GHOSTS], savedGhostCol[NUM_GHOSTS];
+    for (int i = 0; i < NUM_GHOSTS; i++)
+    {
+        in >> savedGhostRow[i] >> savedGhostCol[i];
+    }
+    pelletsLeft = 0;
+    for (int r = 0; r < ROWS; r++)
+    {
+        for (int c = 0; c < COLS; c++)
+        {
+            maze[r][c] = savedMaze[r][c];
+            if (maze[r][c] == '.' || maze[r][c] == 'o')
+            {
+                pelletsLeft++;
+            }
+        }
+    }
+    score = savedScore, lives = savedLives;
+    playerRow = savedPlayerRow, playerCol = savedPlayerCol;
+    for (int i = 0; i < NUM_GHOSTS; i++)
+    {
+        ghostRow[i]=savedGhostRow[i], ghostCol[i]=savedGhostCol[i] ;
+    }
+    //  5. Everything starts standing still and normal: 
+    playerDir = NONE, requestedDir = NONE;
+    playerFrameCounter = 0, ghostFrameCounter = 0, blueFramesLeft = 0;
+    playerWon = false;
+    oldPlayerRow = playerRow, oldPlayerCol = playerCol;
+    for (int i = 0; i < NUM_GHOSTS; i++)
+    {
+        ghostDir[i] = NONE;
+        ghostBlue[i] = false;
+        ghostTimer[i] = 0;
+        oldGhostCol[i] = ghostCol[i];
+        oldGhostRow[i] = ghostRow[i];
+    }
     //  6. Close the file and return true.
-
-    return false;   // <- placeholder: remove when you write the real code
+    in.close();
+    return true;
 }
 
 // Called by YOU from checkWinLose() when the game ends.
