@@ -273,7 +273,6 @@ void drawGame(sf::RenderWindow& window)
     case PLAYING:
         drawHUD(window);
         drawMaze(window);
-        if (showDistanceMap) drawDistanceMap(window);
         drawPlayer(window);
         drawGhosts(window);
         break;
@@ -707,7 +706,7 @@ void moveGhosts() // (code done)
         }
         
         //writing the logic behind ghosts' decision-making behing make turns based on smallest distance:
-        int thisDistance, ShortestDistance = ROW + COLS;
+        int thisDistance, ShortestDistance = ROWS + COLS;
         if (ghostBlue[f1] == false and isChaser) //non-blue Chaser
         {
             if (upValid)
