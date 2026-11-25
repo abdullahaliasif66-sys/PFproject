@@ -617,7 +617,7 @@ bool loadMaze()
             {
                 playerStartRow = r;
                 playerStartCol = c;
-                maze[r][c] = ' - ';
+                maze[r][c] = '-';
             }
             else if (thisChar == 'G')
             {
@@ -692,7 +692,7 @@ void movePlayer()  // (code remaining)
     }
     oldPlayerRow = playerRow;
     oldPlayerCol = playerCol;
-    getNextCell(playerRow, playerCol, requestedDir, nextR, nextC);
+    getNextCell(playerRow, playerCol, playerDir, nextR, nextC);
     if (playerDir != NONE && !(isWall(nextR, nextC)))
     {
         playerRow = nextR;
@@ -717,7 +717,7 @@ void eatPellet()
     if (thisCell == '.')
     {
         score += PELLET_POINTS;
-        maze[playerRow][playerCol] = ' - ';
+        maze[playerRow][playerCol] = '-';
         pelletsLeft -- ;
 
     }
@@ -736,32 +736,88 @@ void eatPellet()
 // or every BLUE_SPEED_FRAMES (16) frames while it is blue.
 void moveGhosts() // (code remaining)
 {
-    // >>> YOUR OWN CODE HERE <<<
-    //
-    // Timing: use a frame counter (ghostFrameCounter is declared for you; since
-    // blue ghosts are slower, you may prefer one counter per ghost - declare it
-    // yourself). A ghost only decides and moves when its counter is reached.
-    //
-    // For each ghost i (0..3), when it is time for it to move:
-    //  1. Collect the possible directions: the 4 neighbours that are not '#'.
-    //  2. Remove the "going back" direction (the opposite of ghostDir[i]:
-    //     UP<->DOWN, LEFT<->RIGHT). If that leaves NO directions, then going
-    //     back is allowed (dead end). At the very start ghostDir[i] == NONE,
-    //     so every open direction is allowed.
-    //  3. Choose one direction:
-    //       - Chaser (i == 0 or i == 2) AND not blue:
-    //           for each possible direction compute the distance
-    //               abs(newRow - playerRow) + abs(newCol - playerCol)
-    //           and pick the smallest. On a tie prefer UP, then LEFT, then
-    //           DOWN, then RIGHT (so check them in exactly that order and only
-    //           replace the best one when the new distance is STRICTLY smaller).
-    //       - Wanderer (i == 1 or i == 3), or any ghost that is blue:
-    //           pick a random one of the possible directions with
-    //               rand() % count      (count = number of possible directions)
-    //  4. Save it in ghostDir[i] and change ghostRow[i] / ghostCol[i] by one cell.
-    //  5. After the ghost moved, call checkCollisions().
-    //
-    // Bonus: ghost 0 can instead use dist[][] (see buildDistanceMap()).
+    for (int i = 0; i < NUM_GHOSTS; i++)
+    {
+        // ---- Timing: each ghost has its own counter, blue ghosts are slower
+        ghostTimer[i]++;
+        int framesNeeded = ghostBlue[i] ? BLUE_SPEED_FRAMES : GHOST_SPEED_FRAMES;
+        if (ghostTimer[i] < framesNeeded)
+        {
+            continue;               // not this ghost's turn yet -> next ghost
+        }
+        ghostTimer[i] = 0;
+
+        // ---- Step 1 + 2: collect the possible directions
+        // Checked in the order UP, LEFT, DOWN, RIGHT so ties are broken correctly later.
+        int order[4] = { UP, LEFT, DOWN, RIGHT };
+        int options[4];
+        int count = 0;
+        int back = getOppositeDir(ghostDir[i]);     // NONE at the very start
+
+        for (int k = 0; k < 4; k++)
+        {
+            int nr, nc;
+            getNextCell(ghostRow[i], ghostCol[i], order[k], nr, nc);
+
+            if (!isWall(nr, nc) && order[k] != back)
+            {
+                options[count] = order[k];
+                count++;
+            }
+        }
+
+        // Dead end: the only way out is back where we came from
+        if (count == 0 && back != NONE)
+        {
+            options[count] = back;
+            count++;
+        }
+        if (count == 0)
+        {
+            continue;               // completely boxed in (should never happen)
+        }
+
+        // ---- Step 3: choose one direction
+        int chosen = options[0];
+        bool isChaser = (i == 0 || i == 2) && !ghostBlue[i];
+
+        if (isChaser)
+        {
+            // pick the direction whose next cell is closest to the player
+            int bestDistance = 100000;
+            for (int k = 0; k < count; k++)
+            {
+                int nr, nc;
+                getNextCell(ghostRow[i], ghostCol[i], options[k], nr, nc);
+                int d = abs(nr - playerRow) + abs(nc - playerCol);
+
+                if (d < bestDistance)       // STRICTLY smaller keeps the tie order
+                {
+                    bestDistance = d;
+                    chosen = options[k];
+                }
+            }
+        }
+        else
+        {
+            // wanderer, or any blue ghost: random possible direction
+            chosen = options[rand() % count];
+        }
+
+        // ---- Step 4: remember old cell (for swap detection), then move
+        ghostDir[i] = chosen;
+        oldGhostRow[i] = ghostRow[i];
+        oldGhostCol[i] = ghostCol[i];
+
+        int nextR, nextC;
+        getNextCell(ghostRow[i], ghostCol[i], chosen, nextR, nextC);
+        ghostRow[i] = nextR;
+        ghostCol[i] = nextC;
+
+        // ---- Step 5: did we run into the player?
+        checkCollisions();
+    }
+
 }
 
 //used in eatPellet() for power-ups:
@@ -907,7 +963,7 @@ bool saveGame()
     out << playerRow << " " << playerCol << endl;
     for (int i = 0; i < NUM_GHOSTS; i++)
     {
-        out << ghostRow << " " << ghostCol << " ";
+        out << ghostRow[i] << " " << ghostCol[i] << " ";
     }
     out << endl;
     for (int r = 0; r < ROWS; r++)
@@ -936,10 +992,17 @@ bool loadGame()
         return false;
     } 
     int savedScore, savedLives;
+    int savedPlayerRow, savedPlayerCol;
+    int savedGhostRow[NUM_GHOSTS], savedGhostCol[NUM_GHOSTS];
     string savedMaze[ROWS];
     if (!(in >> savedScore >> savedLives))
     {
         return false;
+    }
+    in >> savedPlayerRow >> savedPlayerCol;
+    for (int i = 0; i < NUM_GHOSTS; i++)
+    {
+        in >> savedGhostRow[i] >> savedGhostCol[i];
     }
     for (int r = 0; r < ROWS; r++)
     {
@@ -949,22 +1012,9 @@ bool loadGame()
             return false;
         }
     }
-    //  2. Call loadMaze() FIRST so playerStartRow/Col and ghostStartRow/Col are
-    //     filled (needed later when the player loses a life). If it fails, return false.
     if (!(loadMaze()))
     {
         return false;
-    }
-    //  3. Now read from the save file: score and lives, the player's row/col,
-    //     the 4 ghost row/cols, and the 21 maze rows (this OVERWRITES maze[][]
-    //     with the saved one, so eaten pellets stay eaten).
-    in >> savedScore >> savedLives;
-    int savedPlayerRow, savedPlayerCol;
-    in >> savedPlayerRow >> savedPlayerCol;
-    int savedGhostRow[NUM_GHOSTS], savedGhostCol[NUM_GHOSTS];
-    for (int i = 0; i < NUM_GHOSTS; i++)
-    {
-        in >> savedGhostRow[i] >> savedGhostCol[i];
     }
     pelletsLeft = 0;
     for (int r = 0; r < ROWS; r++)
