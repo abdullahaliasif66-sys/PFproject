@@ -668,11 +668,15 @@ bool startNewGame()
 // every PLAYER_SPEED_FRAMES (8) frames.
 void movePlayer()  // (code remaining)
 {
-    // >>> YOUR OWN CODE HERE <<<
-    //
-    // Steps:
     //  1. playerFrameCounter++;  If it is still less than PLAYER_SPEED_FRAMES, return
     //     (it is not time to move yet). Otherwise set it back to 0 and continue.
+    playerFrameCounter++;
+    if (playerFrameCounter < PLAYER_SPEED_FRAMES)
+    {
+        return;
+    }
+    playerFrameCounter = 0;
+    int nextR, nextC;
     //  2. Turning: look at the cell in the direction of requestedDir.
     //     If it is NOT a wall '#', set playerDir = requestedDir.
     //     If it IS a wall, ignore the key and keep the old playerDir.
@@ -681,6 +685,21 @@ void movePlayer()  // (code remaining)
     //     If it is a wall, don't move (the player just stops).
     //     -> The player keeps going without the key being held, because
     //        playerDir stays set until a wall blocks it.
+    getNextCell(playerRow, playerCol, requestedDir, nextR, nextC);
+    if (requestedDir != NONE && !(isWall(nextR, nextC)))
+    {
+        playerDir = requestedDir;
+    }
+    oldPlayerRow = playerRow;
+    oldPlayerCol = playerCol;
+    getNextCell(playerRow, playerCol, requestedDir, nextR, nextC);
+    if (playerDir != NONE && !(isWall(nextR, nextC)))
+    {
+        playerRow = nextR;
+        playerCol = nextC;
+        eatPellet();
+        checkCollisions();
+    }
     //  4. After the player has moved: call eatPellet() and checkCollisions().
     //     (Collisions must also be checked when the PLAYER walks into a ghost.)
     //

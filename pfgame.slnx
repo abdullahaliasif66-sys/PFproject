@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="pfgame/pfgame.vcxproj" />
+  <Project Path="pfgame/pfgame.vcxproj" Id="4378f0b0-d908-4130-8a23-cb6546f3e752" />
 </Solution>
