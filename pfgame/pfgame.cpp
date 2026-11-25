@@ -736,90 +736,193 @@ void eatPellet()
 // or every BLUE_SPEED_FRAMES (16) frames while it is blue.
 void moveGhosts() // (code remaining)
 {
-    for (int i = 0; i < NUM_GHOSTS; i++)
+    int dirPriority[] = {UP, LEFT, DOWN, RIGHT};
+    for(int f1=0; f1<NUM_GHOSTS; f1++) //f1 is ghost pointer. 
     {
-        // ---- Timing: each ghost has its own counter, blue ghosts are slower
-        ghostTimer[i]++;
-        int framesNeeded = ghostBlue[i] ? BLUE_SPEED_FRAMES : GHOST_SPEED_FRAMES;
-        if (ghostTimer[i] < framesNeeded)
+        int chosenDir = 0;
+        oldGhostRow[f1] = ghostRow[f1];
+        oldGhostCol[f1] = ghostCol[f1];
+        
+        int framesNeeded = GHOST_SPEED_FRAMES;
+        if (ghostBlue[f1] == true)
         {
-            continue;               // not this ghost's turn yet -> next ghost
+            framesNeeded = BLUE_SPEED_FRAMES;
         }
-        ghostTimer[i] = 0;
-
-        // ---- Step 1 + 2: collect the possible directions
-        // Checked in the order UP, LEFT, DOWN, RIGHT so ties are broken correctly later.
-        int order[4] = { UP, LEFT, DOWN, RIGHT };
-        int options[4];
-        int count = 0;
-        int back = getOppositeDir(ghostDir[i]);     // NONE at the very start
-
-        for (int k = 0; k < 4; k++)
+        ghostTimer[f1]++;
+        if (ghostTimer[f1] < framesNeeded)
         {
-            int nr, nc;
-            getNextCell(ghostRow[i], ghostCol[i], order[k], nr, nc);
-
-            if (!isWall(nr, nc) && order[k] != back)
+            continue;
+        }
+        ghostTimer[f1] = 0;
+        
+       int opposite = getOppositeDir(ghostDir[f1]), nextR, nextC;
+       
+       //determining which directions are valid to go in:
+       getNextCell(ghostRow[f1], ghostCol[f1], UP, nextR, nextC);
+       bool upValid = ((not(isWall(nextR,nextC))) and (UP != opposite));
+       getNextCell(ghostRow[f1], ghostCol[f1], LEFT, nextR, nextC);
+       bool leftValid = ((not(isWall(nextR,nextC))) and (LEFT != opposite));
+       getNextCell(ghostRow[f1], ghostCol[f1], DOWN, nextR, nextC);
+       bool downValid = ((not(isWall(nextR,nextC))) and (DOWN != opposite));
+       getNextCell(ghostRow[f1], ghostCol[f1], RIGHT, nextR, nextC);
+       bool rightValid = ((not(isWall(nextR,nextC))) and (RIGHT != opposite));
+       
+       int directionCount=0;
+       //dealing with dead-ends:
+       if (not(upValid) and (not(leftValid)) and (not(downValid)) and (not(rightValid))) 
+       {
+            if (opposite == UP)    
             {
-                options[count] = order[k];
-                count++;
+            upValid = true;
+            directionCount++;
+            }
+            if (opposite == LEFT)    
+            {
+            leftValid = true;
+            directionCount++;
+            }
+            if (opposite == DOWN)    
+            {
+            downValid = true;
+            directionCount++;
+            }
+            if (opposite == RIGHT)    
+            {
+            rightValid = true;
+            directionCount++;
             }
         }
-
-        // Dead end: the only way out is back where we came from
-        if (count == 0 && back != NONE)
+        
+        //determining ghost type:
+        bool isChaser = false, isWanderer = false;
+        if (f1 == 0 or f1==2)
         {
-            options[count] = back;
-            count++;
-        }
-        if (count == 0)
-        {
-            continue;               // completely boxed in (should never happen)
-        }
-
-        // ---- Step 3: choose one direction
-        int chosen = options[0];
-        bool isChaser = (i == 0 || i == 2) && !ghostBlue[i];
-
-        if (isChaser)
-        {
-            // pick the direction whose next cell is closest to the player
-            int bestDistance = 100000;
-            for (int k = 0; k < count; k++)
-            {
-                int nr, nc;
-                getNextCell(ghostRow[i], ghostCol[i], options[k], nr, nc);
-                int d = abs(nr - playerRow) + abs(nc - playerCol);
-
-                if (d < bestDistance)       // STRICTLY smaller keeps the tie order
-                {
-                    bestDistance = d;
-                    chosen = options[k];
-                }
-            }
+            isChaser = true;
         }
         else
         {
-            // wanderer, or any blue ghost: random possible direction
-            chosen = options[rand() % count];
+            isWanderer = true;
         }
-
-        // ---- Step 4: remember old cell (for swap detection), then move
-        ghostDir[i] = chosen;
-        oldGhostRow[i] = ghostRow[i];
-        oldGhostCol[i] = ghostCol[i];
-
-        int nextR, nextC;
-        getNextCell(ghostRow[i], ghostCol[i], chosen, nextR, nextC);
-        ghostRow[i] = nextR;
-        ghostCol[i] = nextC;
-
-        // ---- Step 5: did we run into the player?
-        checkCollisions();
-    }
-
-}
-
+        
+        //writing the logic behind ghosts' decision-making behing make turns based on smallest distance:
+        int thisDistance, ShortestDistance = ROW + COLS;
+        if (ghostBlue[f1] == false and isChaser) //non-blue Chaser
+        {
+            if (upValid)
+            {
+                getNextCell(ghostRow[f1], ghostCol[f1], UP, nextR, nextC);
+                int rowD = nextR - playerRow;
+                int colD = nextC - playerCol;
+                if (rowD < 0)
+                {
+                    rowD = rowD * (-1);
+                }
+                if (colD < 0)
+                {
+                    colD = colD * (-1);
+                }
+                thisDistance = rowD + colD;
+                if (thisDistance < ShortestDistance)
+                {
+                    ShortestDistance = thisDistance;
+                    chosenDir = UP;
+                }
+            }
+            
+            if (leftValid)
+            {
+                getNextCell(ghostRow[f1], ghostCol[f1], LEFT, nextR, nextC);
+                int rowD = nextR - playerRow;
+                int colD = nextC - playerCol;
+                if (rowD < 0)
+                {
+                    rowD = rowD * (-1);
+                }
+                if (colD < 0)
+                {
+                    colD = colD * (-1);
+                }
+                thisDistance = rowD + colD;
+                if (thisDistance < ShortestDistance)
+                {
+                    ShortestDistance = thisDistance;
+                    chosenDir = LEFT;
+                }
+            }
+            
+             if (downValid)
+            {
+                getNextCell(ghostRow[f1], ghostCol[f1], DOWN, nextR, nextC);
+                int rowD = nextR - playerRow;
+                int colD = nextC - playerCol;
+                if (rowD < 0)
+                {
+                    rowD = rowD * (-1);
+                }
+                if (colD < 0)
+                {
+                    colD = colD * (-1);
+                }
+                thisDistance = rowD + colD;
+                if (thisDistance < ShortestDistance)
+                {
+                    ShortestDistance = thisDistance;
+                    chosenDir = DOWN;
+                }
+            }
+            
+             if (rightValid)
+            {
+                getNextCell(ghostRow[f1], ghostCol[f1], RIGHT, nextR, nextC);
+                int rowD = nextR - playerRow;
+                int colD = nextC - playerCol;
+                if (rowD < 0)
+                {
+                    rowD = rowD * (-1);
+                }
+                if (colD < 0)
+                {
+                    colD = colD * (-1);
+                }
+                thisDistance = rowD + colD;
+                if (thisDistance < ShortestDistance)
+                {
+                    ShortestDistance = thisDistance;
+                    chosenDir = RIGHT;
+                }
+            }
+            
+        } //if chaser
+        
+        else //wanderer ghost
+        {
+            int randomNum = rand() % 4;
+            if (upValid and randomNum == 0)
+            {
+                chosenDir = UP;
+            }
+             if (leftValid and randomNum == 1)
+            {
+                chosenDir = LEFT;
+            }
+             if (downValid and randomNum == 2)
+            {
+                chosenDir = DOWN;
+            }
+             if (rightValid and randomNum == 3)
+            {
+                chosenDir = RIGHT;
+            }
+        }
+        int finalR, finalC;
+        getNextCell(ghostRow[f1], ghostCol[f1], chosenDir, finalR, finalC);
+        ghostRow[f1] = finalR;
+        ghostCol[f1] = finalC;
+        ghostDir[f1] = chosenDir;
+    } //ghost pointer 
+    checkCollisions();
+} //module 
+        
 //used in eatPellet() for power-ups:
 void activateBlueMode()
 {
