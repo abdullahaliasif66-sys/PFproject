@@ -1,33 +1,24 @@
-// ============================================================================
 //  CS1002 Programming Fundamentals - Semester Project: Pac-Man (SFML 3)
-//  Team: Muhammad Murtaza (26L-2584) & Abdullah Ali Asif (26L-2518)
-// ============================================================================
-//
+//  Group: Muhammad Murtaza (26L-2584) & Abdullah Ali Asif (26L-2518)
+
 //  HOW TO READ THIS FILE  (only two kinds of markers exist)
 //
 //     1) NOT MY BUSINESS            -> already written (SFML / drawing / UI).
 //                                      
-//     2) >>> YOUR OWN CODE HERE <<< -> code inserted by team.
+//     2) >>> OUR OWN CODE HERE <<< -> code inserted by me and abdullah.
 //
 //  - THE ONLY 15 FUNCTIONS WE HAD TO WRITE  (all are near the
 //  bottom of this file, under the big "OUR CODE" banner)
-//
-//     Feature 2  - loadMaze()
-//     Feature 7  - startNewGame()
-//     Feature 3  - movePlayer()
-//     Feature 4  - eatPellet()
-//     Feature 5  - moveGhosts(), activateBlueMode(), updateBlueTimer(),
-//                  checkCollisions()
-//     Feature 6  - loseLife(), resetPositions(), checkWinLose()
-//     Feature 8  - saveGame(), loadGame(), clearSaveFile()
-//     Bonus (+5) - buildDistanceMap()
+//     loadMaze()
+//     startNewGame()
+//     movePlayer()
+//     eatPellet()
+//     moveGhosts(), activateBlueMode(), updateBlueTimer(),
+//     checkCollisions()
+//     loseLife(), resetPositions(), checkWinLose()
+//     saveGame(), loadGame(), clearSaveFile()
 //
 //  Everything else in this file is "NOT MY BUSINESS."
-//
-//  FILES NEEDED in the project folder (next to main.cpp):
-//     maze.txt   - first line "21 19", then the 21 maze rows (sample in the PDF)
-//     arial.ttf  - any font (or it falls back to C:/Windows/Fonts/arial.ttf)
-// ============================================================================
 
 #include <SFML/Graphics.hpp>
 #include <optional>
@@ -39,21 +30,19 @@
 
 using namespace std;
 
-// ----------------------------------------------------------------------------
-//  NOT MY BUSINESS: Constants (values come from the "Game values" table in the PDF)
-// ----------------------------------------------------------------------------
+//Constants:
 const int   ROWS = 21;
 const int   COLS = 19;
-const float TILE = 30.f;                  // one cell = 30 x 30 pixels
-const float HUD_HEIGHT = 50.f;            // HUD strip at the top of the window
-const int   WINDOW_W = (int)(COLS * TILE);                    // 570
-const int   WINDOW_H = (int)(ROWS * TILE + HUD_HEIGHT);       // 680
+const float TILE = 30.f;                  
+const float HUD_HEIGHT = 50.f;            
+const int   WINDOW_W = (int)(COLS * TILE);                    
+const int   WINDOW_H = (int)(ROWS * TILE + HUD_HEIGHT);       
 const int   FPS = 60;
 
-const int PLAYER_SPEED_FRAMES = 8;        // player moves 1 cell every 8 frames
-const int GHOST_SPEED_FRAMES = 10;       // ghost moves 1 cell every 10 frames
-const int BLUE_SPEED_FRAMES = 16;       // blue ghost: 1 cell every 16 frames
-const int BLUE_DURATION_FRAMES = 5 * FPS; // 5 seconds of blue time (300 frames)
+const int PLAYER_SPEED_FRAMES = 8;       
+const int GHOST_SPEED_FRAMES = 10;       
+const int BLUE_SPEED_FRAMES = 16;
+const int BLUE_DURATION_FRAMES = 5 * FPS; 
 
 const int START_LIVES = 3;
 const int PELLET_POINTS = 10;
@@ -71,49 +60,40 @@ const int MENU = 0, PLAYING = 1, GAME_OVER = 2;
 const int MENU_NEW_GAME = 0, MENU_CONTINUE = 1, MENU_EXIT = 2;
 const int MENU_ITEMS = 3;
 
-// ----------------------------------------------------------------------------
-//  NOT MY BUSINESS: Global Variables. Think of them as the "memory" of the game.
-// ----------------------------------------------------------------------------
-char maze[ROWS][COLS];          // the maze. Symbols: # wall, - empty, . pellet, o power pellet
-// (P and G cells become '-' after you read their positions)
+// GLobal Variables:
+char maze[ROWS][COLS];          
 
-int gameState = MENU;           // MENU / PLAYING / GAME_OVER
-int menuChoice = MENU_NEW_GAME; // highlighted menu item (used only by the menu code)
-bool noSavedGameMsg = false;    // menu code: true -> shows "No saved game"
-bool mazeLoadError = false;     // menu code: true -> shows "maze.txt not found"
-bool playerWon = false;         // YOU set this in checkWinLose(): true = "YOU WIN", false = "GAME OVER"
+int gameState = MENU;           
+int menuChoice = MENU_NEW_GAME; 
+bool noSavedGameMsg = false;    
+bool mazeLoadError = false;    
+bool playerWon = false;        
 
-int score = 0;                  // shown in the HUD automatically
-int lives = START_LIVES;        // shown in the HUD automatically
-int pelletsLeft = 0;            // number of '.' AND 'o' still in the maze. When 0 -> win
+int score = 0;               
+int lives = START_LIVES;       
+int pelletsLeft = 0;           
 
 // Player Data:
-int playerRow = 0, playerCol = 0;           // current cell of the player
-int playerStartRow = 0, playerStartCol = 0; // where the P was in the file
-int playerDir = NONE;           // direction the player is moving in right now
-int requestedDir = NONE;        // last direction key the player pressed (set by pre-written input code)
-int playerFrameCounter = 0;     // for you: count frames until the next player step
+int playerRow = 0, playerCol = 0;           // current coordinates of the player
+int playerStartRow = 0, playerStartCol = 0; // where the Player was in the file
+int playerDir = NONE;           // Player direction tracker
+int requestedDir = NONE;        // last direction key the player pressed
+int playerFrameCounter = 0;     
 int oldPlayerRow = 0, oldPlayerCol = 0;
 
-// Ghosts Data: ghost number i is described by index i in every array
-int ghostRow[NUM_GHOSTS], ghostCol[NUM_GHOSTS];             // current cells
-int ghostDir[NUM_GHOSTS];                                   // current directions
-int ghostStartRow[NUM_GHOSTS], ghostStartCol[NUM_GHOSTS];   // the G cells from the file
-bool ghostBlue[NUM_GHOSTS];     // true = this ghost is blue (drawing code reads this to colour it)
-int ghostFrameCounter = 0;      // for you: count frames until the next ghost step
+// Ghosts Data: ghost number f1 is described by index f1 in every array
+int ghostRow[NUM_GHOSTS], ghostCol[NUM_GHOSTS];           
+int ghostDir[NUM_GHOSTS];                                  
+int ghostStartRow[NUM_GHOSTS], ghostStartCol[NUM_GHOSTS];  
+bool ghostBlue[NUM_GHOSTS];     // true means ghost is blue, otherwise normal ghost
+int ghostFrameCounter = 0;      
 int oldGhostRow[NUM_GHOSTS], oldGhostCol[NUM_GHOSTS];
 int ghostTimer[NUM_GHOSTS];
-int blueFramesLeft = 0;         // for you: frames of blue time remaining (0 = not blue)
+int blueFramesLeft = 0;        
 
-// Bonus: distance map
-int dist[ROWS][COLS];           // walking distance from every cell to the player
-bool showDistanceMap = false;   // toggled with the M key (pre-written)
+sf::Font gFont;                
 
-sf::Font gFont;                 // font used for all text (pre-written)
-
-// ----------------------------------------------------------------------------
-//  NOT MY BUSINESS: function declarations (so the order of functions below doesn't matter)
-// ----------------------------------------------------------------------------
+//function declarations (so the order of functions below doesn't matter):
 bool loadFont();
 void handleInput(sf::RenderWindow& window);
 void updateGame();
@@ -126,7 +106,6 @@ void drawPlayer(sf::RenderWindow& window);
 void drawGhosts(sf::RenderWindow& window);
 void drawHUD(sf::RenderWindow& window);
 void drawEndScreen(sf::RenderWindow& window);
-void drawDistanceMap(sf::RenderWindow& window);
 
 // These are the ones we write (definitions are at the bottom of the file)
 bool loadMaze();            // Feature 2
@@ -143,12 +122,8 @@ void checkWinLose();        // Feature 6
 bool saveGame();            // Feature 8
 bool loadGame();            // Feature 8
 void clearSaveFile();       // Feature 8
-void buildDistanceMap();    // Bonus
 
-// ============================================================================
 //  NOT MY BUSINESS: main() module, which does the following: window + game loop (Feature 1)
-//  The loop: input -> update -> draw, 60 times per second.
-// ============================================================================
 int main()
 {
     srand((unsigned int)time(0));   // seeds rand() once - your wanderer ghosts can now use rand()
@@ -171,9 +146,8 @@ int main()
     return 0;
 }
 
-// ============================================================================
+
 //  NOT MY BUSINESS: font loading
-// ============================================================================
 bool loadFont()
 {
     if (gFont.openFromFile("arial.ttf")) return true;
@@ -181,10 +155,8 @@ bool loadFont()
     return false;
 }
 
-// ============================================================================
+
 //  NOT MY BUSINESS: INPUT (keys + menu navigation)
-//  It only stores key presses in variables and calls OUR functions at the marked lines.
-// ============================================================================
 void handleInput(sf::RenderWindow& window)
 {
     while (const std::optional event = window.pollEvent())
@@ -201,7 +173,6 @@ void handleInput(sf::RenderWindow& window)
 
         switch (gameState)
         {
-            // ---------------------------- MENU -------------------------------
         case MENU:
             if (key->code == sf::Keyboard::Key::Up || key->code == sf::Keyboard::Key::W)
             {
@@ -240,7 +211,6 @@ void handleInput(sf::RenderWindow& window)
             }
             break;
 
-            // --------------------------- PLAYING -----------------------------
         case PLAYING:
             // Only REMEMBERS the key. YOUR movePlayer() decides if the move is allowed.
             if (key->code == sf::Keyboard::Key::Up || key->code == sf::Keyboard::Key::W)
@@ -250,17 +220,14 @@ void handleInput(sf::RenderWindow& window)
             else if (key->code == sf::Keyboard::Key::Left || key->code == sf::Keyboard::Key::A)
                 requestedDir = LEFT;
             else if (key->code == sf::Keyboard::Key::Right || key->code == sf::Keyboard::Key::D)
-                requestedDir = RIGHT;
-            else if (key->code == sf::Keyboard::Key::M)
-                showDistanceMap = !showDistanceMap;     // bonus debug view
+                requestedDir = RIGHT;                
             else if (key->code == sf::Keyboard::Key::Escape)
             {
-                saveGame();             // calls YOUR function, then goes back to the menu
+                saveGame();             
                 gameState = MENU;
             }
             break;
 
-            // -------------------------- GAME OVER / WIN ----------------------
         case GAME_OVER:
             if (key->code == sf::Keyboard::Key::Enter)
                 gameState = MENU;       // (YOUR checkWinLose() already emptied the save file)
@@ -269,10 +236,7 @@ void handleInput(sf::RenderWindow& window)
     }
 }
 
-// ============================================================================
-//  NOT MY BUSINESS: UPDATE skeleton (already done)
-//  Every frame while PLAYING it calls OUR functions in this order.
-// ============================================================================
+
 void updateGame()
 {
     switch (gameState)
@@ -281,11 +245,11 @@ void updateGame()
         break;                  // nothing to update in the menu
 
     case PLAYING:
-        movePlayer();           // runs every frame -> YOU decide when it actually moves (every 8 frames)
-        moveGhosts();           // runs every frame -> YOU decide when they actually move
-        updateBlueTimer();      // runs every frame -> YOU count the 5 seconds down
-        checkCollisions();      // runs every frame -> YOU detect player/ghost meetings
-        checkWinLose();         // runs every frame -> YOU check pellets == 0 / lives == 0
+        movePlayer();           
+        moveGhosts();           
+        updateBlueTimer();     
+        checkCollisions();     
+        checkWinLose();        
         break;
 
     case GAME_OVER:
@@ -293,11 +257,9 @@ void updateGame()
     }
 }
 
-// ============================================================================
-//  NOT MY BUSINESS: DRAWING (everything below until the big OUR CODE banner)
-//  Draws whatever is in your variables (maze[][], playerRow/Col, ghostRow/Col,
-//  ghostBlue[], score, lives). If your variables are right, the screen is right.
-// ============================================================================
+
+//  NOT MY BUSINESS: DRAWING 
+
 void drawGame(sf::RenderWindow& window)
 {
     window.clear(sf::Color(10, 10, 30));
@@ -381,7 +343,7 @@ void drawMaze(sf::RenderWindow& window)
         for (int c = 0; c < COLS; c++)
         {
             float x = c * TILE;
-            float y = r * TILE + HUD_HEIGHT;   // + HUD_HEIGHT because the HUD sits on top
+            float y = r * TILE + HUD_HEIGHT;   
 
             if (maze[r][c] == '#')
             {
@@ -412,7 +374,7 @@ void drawPlayer(sf::RenderWindow& window)
     window.draw(pac);
 }
 
-// NOT MY BUSINESS: each ghost gets its own colour; blue when ghostBlue[i] is true
+// NOT MY BUSINESS: each ghost gets its own colour; blue when ghostBlue[f1] is true
 void drawGhosts(sf::RenderWindow& window)
 {
     const sf::Color ghostColors[NUM_GHOSTS] = {
@@ -446,7 +408,7 @@ void drawGhosts(sf::RenderWindow& window)
     }
 }
 
-// NOT MY BUSINESS: shows score and lives. Updates by itself when YOUR score/lives change.
+// NOT MY BUSINESS: shows score and lives.
 void drawHUD(sf::RenderWindow& window)
 {
     drawText(window, "SCORE " + to_string(score), 15.f, 10.f, 24, sf::Color::White);
@@ -473,49 +435,9 @@ void drawEndScreen(sf::RenderWindow& window)
     drawText(window, "Final score: " + to_string(score), cx, 330.f, 32, sf::Color::White, true);
     drawText(window, "Press Enter", cx, 420.f, 26, sf::Color(170, 170, 200), true);
 }
-
-// NOT MY BUSINESS: bonus debug view. Draws the numbers in dist[][] when M is on.
-void drawDistanceMap(sf::RenderWindow& window)
-{
-    for (int r = 0; r < ROWS; r++)
-    {
-        for (int c = 0; c < COLS; c++)
-        {
-            if (maze[r][c] == '#' || dist[r][c] >= 999) continue;   // walls never get a number
-            drawText(window, to_string(dist[r][c]),
-                c * TILE + TILE / 2.f, r * TILE + HUD_HEIGHT + 8.f,
-                11, sf::Color(0, 255, 120), true);
-        }
-    }
-}
-
-
-// ############################################################################
-// ############################################################################
-//
-//                        OUR OWN CODE  -  GAME LOGIC
-
-//   SUGGESTED ORDER (so you can test after every step):
-//     1. loadMaze + startNewGame + resetPositions   -> maze and characters appear
-//     2. movePlayer + eatPellet                     -> you can walk and eat
-//     3. moveGhosts (wanderers first, then chasers) -> ghosts move
-//     4. checkCollisions + loseLife + checkWinLose  -> lives, win, game over
-//     5. activateBlueMode + updateBlueTimer         -> power pellets
-//     6. saveGame + loadGame + clearSaveFile        -> Esc and Continue
-//     7. buildDistanceMap                           -> bonus
-//
-//   USEFUL IDEA for movement code: a cell's neighbour is
-//        UP    -> (row - 1, col)        DOWN  -> (row + 1, col)
-//        LEFT  -> (row, col - 1)        RIGHT -> (row, col + 1)
-//   You will need this in the player, the ghosts, and the distance map, so
-//   consider writing a small helper function for it (e.g. isWall(row, col)).
-//
-// ############################################################################
-// ############################################################################
-
+//OUR OWN CODE :)
 
 // FEATURE 2: Maze from a text file 
-
 //helper functions:
 bool isWall(int r, int c)
 {
@@ -664,12 +586,8 @@ bool startNewGame()
 
 // FEATURE 3: Player movement 
 
-// Called EVERY frame (60 times a second), but the player must only step once
-// every PLAYER_SPEED_FRAMES (8) frames.
 void movePlayer()  // (code remaining)
 {
-    //  1. playerFrameCounter++;  If it is still less than PLAYER_SPEED_FRAMES, return
-    //     (it is not time to move yet). Otherwise set it back to 0 and continue.
     playerFrameCounter++;
     if (playerFrameCounter < PLAYER_SPEED_FRAMES)
     {
@@ -677,14 +595,6 @@ void movePlayer()  // (code remaining)
     }
     playerFrameCounter = 0;
     int nextR, nextC;
-    //  2. Turning: look at the cell in the direction of requestedDir.
-    //     If it is NOT a wall '#', set playerDir = requestedDir.
-    //     If it IS a wall, ignore the key and keep the old playerDir.
-    //  3. Moving: look at the cell in the direction of playerDir.
-    //     If it is not a wall, change playerRow / playerCol by one cell.
-    //     If it is a wall, don't move (the player just stops).
-    //     -> The player keeps going without the key being held, because
-    //        playerDir stays set until a wall blocks it.
     getNextCell(playerRow, playerCol, requestedDir, nextR, nextC);
     if (requestedDir != NONE && !(isWall(nextR, nextC)))
     {
@@ -700,11 +610,6 @@ void movePlayer()  // (code remaining)
         eatPellet();
         checkCollisions();
     }
-    //  4. After the player has moved: call eatPellet() and checkCollisions().
-    //     (Collisions must also be checked when the PLAYER walks into a ghost.)
-    //
-    // Careful: the outer edge of the maze is all walls, so you don't need to
-    // worry about going out of the array - but an if-check doesn't hurt.
 }
 
 
@@ -731,10 +636,7 @@ void eatPellet()
 }
 
 // FEATURE 5: Ghosts 
-
-// Called EVERY frame. A ghost moves 1 cell every GHOST_SPEED_FRAMES (10) frames,
-// or every BLUE_SPEED_FRAMES (16) frames while it is blue.
-void moveGhosts() // (code remaining)
+void moveGhosts() // (code done)
 {
     int dirPriority[] = {UP, LEFT, DOWN, RIGHT};
     for(int f1=0; f1<NUM_GHOSTS; f1++) //f1 is ghost pointer. 
@@ -1040,19 +942,7 @@ void checkWinLose()
     }
 }
 
-
-
-// ----------------------------------------------------------------------------
 //  FEATURE 8 - Save and Continue 
-// ----------------------------------------------------------------------------
-// savegame.txt format (3 lines of numbers + the 21 maze rows):
-//   line 1:   score lives                         e.g.  1230 2
-//   line 2:   playerRow playerCol                 e.g.  15 12
-//   line 3:   g0Row g0Col g1Row g1Col g2Row g2Col g3Row g3Col
-//   line 4+:  the 21 rows of maze[][] exactly as they are now (eaten pellets are '-')
-// Do NOT save directions or blue mode.
-
-// Called by pre-written code when the player presses Esc while playing.
 bool saveGame()
 {
     //  1. Opened "savegame.txt" with an ofstream. If it fails, it will return false.
@@ -1082,7 +972,6 @@ bool saveGame()
     return true;
 }
 
-// Called by pre-written code when the player chooses "Continue" in the menu.
 // Returns true if a game was loaded, false if there is no saved game.
 bool loadGame()
 {
@@ -1155,7 +1044,6 @@ bool loadGame()
     return true;
 }
 
-// Called by YOU from checkWinLose() when the game ends.
 void clearSaveFile()
 {
     ofstream out("savegame.txt");
