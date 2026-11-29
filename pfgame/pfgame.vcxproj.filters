@@ -18,5 +18,8 @@
     <ClCompile Include="pfgame.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="mini1.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

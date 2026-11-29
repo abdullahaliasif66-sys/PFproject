@@ -982,11 +982,11 @@ bool loadGame()
     {
         return false;
     } 
-    int savedScore, savedLives;
+    int mello, cutu;
     int savedPlayerRow, savedPlayerCol;
     int savedGhostRow[NUM_GHOSTS], savedGhostCol[NUM_GHOSTS];
     string savedMaze[ROWS];
-    if (!(in >> savedScore >> savedLives))
+    if (!(in >> mello >> cutu))
     {
         return false;
     }
@@ -1019,7 +1019,7 @@ bool loadGame()
             }
         }
     }
-    score = savedScore, lives = savedLives;
+    score = mello, lives = cutu;
     playerRow = savedPlayerRow, playerCol = savedPlayerCol;
     for (int i = 0; i < NUM_GHOSTS; i++)
     {
